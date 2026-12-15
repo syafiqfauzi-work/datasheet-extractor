@@ -391,7 +391,10 @@ def _status_row():
 # cth. butang lama kelihatan semasa Extract sedang berjalan.
 def render_library_status(mpn, key):
     """PDF library untuk MPN ini (LibraryFile) atau None; status dipaparkan dalam satu baris."""
-    with st.container():
+    # Tinggi baris ditetapkan: butang Extract tidak teranjak bila status muncul, jadi klik pertama tidak hilang
+    if all(settings()):
+        st.html("<style>.st-key-ds_lib_slot{min-height:40px;justify-content:center}</style>")
+    with st.container(key="ds_lib_slot"):
         return _library_status(mpn, key)
 
 
@@ -406,8 +409,11 @@ def _library_status(mpn, key):
     if st.session_state.get("ds_lib_flash"):
         st.toast(st.session_state.pop("ds_lib_flash"), icon="✅")
     repo, token = settings()
-    if not (repo and token) or not norm_mpn(mpn):
-        st.empty()      # kosongkan baris status yang lama serta-merta
+    if not (repo and token):
+        st.empty()
+        return None
+    if not norm_mpn(mpn):
+        st.caption("⚪ Enter an MPN to check the datasheet library")
         return None
     try:
         index = load_index(repo, token)
