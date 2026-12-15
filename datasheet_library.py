@@ -257,7 +257,7 @@ def load_index(repo, _token):
     return _read_index(repo, _token)[0]
 
 
-@st.cache_data(show_spinner="Loading datasheet from library...", max_entries=20)
+@st.cache_data(show_spinner=False, max_entries=20)
 def fetch_pdf(repo, path, sha256, _token):
     status, data = _call("GET", _file_url(repo, path), _token, raw=True)
     if status != 200:
@@ -372,52 +372,84 @@ def _check_link(fam):
     return f"https://www.google.com/search?q={q}", "Search latest datasheet"
 
 
+def _md(text):
+    """Teks biasa di dalam markdown (cth. RC_L, 2016L*)."""
+    return re.sub(r"([\\`*_\[\]$:~])", r"\\\1", str(text))
+
+
+def _short(manufacturer):
+    """Nama ringkas untuk paparan: buang ', Inc.', 'Corporation', 'Co., Ltd.' dan sebagainya."""
+    return re.sub(r"[,\s]+(Inc\.?|Corp(oration)?\.?|Ltd\.?|Co\.?,?\s*Ltd\.?|GmbH.*|AG)$", "", manufacturer) or manufacturer
+
+
+def _status_row():
+    return st.container(key="ds_lib_row", horizontal=True, vertical_alignment="center", gap="small")
+
+
+# SLOT TETAP: kedua-dua panel sentiasa mengisi tepat satu tempat dalam susun atur, walaupun tiada apa untuk dipaparkan.
+# Jika bilangan elemen berubah antara run, Streamlit meninggalkan elemen lama (malap) di skrin sehingga run tamat,
+# cth. butang lama kelihatan semasa Extract sedang berjalan.
 def render_library_status(mpn, key):
-    """Papar status library untuk MPN. Pulangkan LibraryFile jika PDF tersimpan akan digunakan, jika tidak None."""
+    """PDF library untuk MPN ini (LibraryFile) atau None; status dipaparkan dalam satu baris."""
+    with st.container():
+        return _library_status(mpn, key)
+
+
+def render_save_panel(uploaded_file, mpn, key, llm=None):
+    """Panel 'Save to library' selepas datasheet di-upload."""
+    with st.container():
+        _save_panel(uploaded_file, mpn, key, llm)
+
+
+def _library_status(mpn, key):
+    """Papar status library (satu baris) untuk MPN. Pulangkan LibraryFile jika PDF tersimpan akan digunakan, jika tidak None."""
     if st.session_state.get("ds_lib_flash"):
-        st.success(st.session_state.pop("ds_lib_flash"))
+        st.toast(st.session_state.pop("ds_lib_flash"), icon="✅")
     repo, token = settings()
     if not (repo and token) or not norm_mpn(mpn):
+        st.empty()      # kosongkan baris status yang lama serta-merta
         return None
     try:
         index = load_index(repo, token)
         fid = find_family(mpn, index)
         if not fid:
-            st.info("**Datasheet Library:** no family matches this MPN yet. Upload the datasheet, then save it to the library below.", icon="🔴")
+            st.caption("🔴 Not in library · upload the datasheet and save it once")
             return None
         fam = all_families(index)[fid]
-        name = f"{fam['manufacturer']} {fam['family']}"
+        name = f"{_short(fam['manufacturer'])} {fam['family']}"
         link, link_text = _check_link(fam)
         if not fam["revisions"]:
-            c1, c2 = st.columns([4, 1], vertical_alignment="center")
-            c1.info(f"**{name}** recognised, but its datasheet is not in the library yet. Upload it once and save it below.", icon="🔴")
-            c2.link_button(link_text, link, width="stretch")
+            st.caption(f"🔴 **{_md(name)}** · not in library yet · upload and save it once · [{link_text}]({link})")
             return None
 
         rev = fam["revisions"][-1]
         rev_txt = rev["revision"] + (f" ({rev['date']})" if rev.get("date") and rev["date"] != rev["revision"] else "")
-        stale = is_stale(fam)
-        line = f"**{name}** · {rev_txt} is in the library · last checked {fam['last_checked'] or 'never'}"
-        if stale:
-            st.warning(f"{line}. Check whether the manufacturer has a newer revision.", icon="🟡")
-        else:
-            st.success(f"{line}. No upload needed.", icon="🟢")
         data = fetch_pdf(repo, rev["path"], rev["sha256"], token)
-        c1, c2, c3, c4 = st.columns([2, 1, 1, 1], vertical_alignment="center")
-        use = c1.checkbox("Use library datasheet", value=True, key=f"lib_use_{key}_{fid}",
-                          help="A datasheet uploaded below always takes priority.")
-        c2.link_button(link_text, link, width="stretch")
-        if c3.button("Still latest", key=f"lib_ok_{key}", width="stretch",
-                     help="Press after confirming that the manufacturer page shows the same revision."):
-            mark_checked(repo, token, fid)
-            _flash(f"{name}: marked as checked today.")
-            st.rerun()
-        c4.download_button("Download PDF", data, file_name=rev["file_name"], mime="application/pdf",
-                           key=f"lib_dl_{key}", width="stretch")
+        use_key = f"lib_use_{key}_{fid}"
+        st.session_state.setdefault(use_key, True)
+        if not st.session_state[use_key]:
+            icon, note = "⚪", "not used"
+        elif is_stale(fam):
+            icon, note = "🟡", f"last checked {fam['last_checked'] or 'never'}, check for a newer revision"
+        else:
+            icon, note = "🟢", f"checked {fam['last_checked']}"
+        with _status_row():
+            st.caption(f"{icon} **{_md(name)}** · {_md(rev_txt)} · {_md(note)}", width="content")
+            with st.popover("Options", type="tertiary", width="content"):
+                use = st.checkbox("Use library datasheet", key=use_key,
+                                  help="A datasheet uploaded below always takes priority.")
+                st.link_button(link_text, link, width="stretch")
+                if st.button("Still latest", key=f"lib_ok_{key}", width="stretch",
+                             help="Press after confirming that the manufacturer page shows the same revision."):
+                    mark_checked(repo, token, fid)
+                    _flash(f"{name}: marked as checked today.")
+                    st.rerun()
+                st.download_button("Download PDF", data, file_name=rev["file_name"], mime="application/pdf",
+                                   key=f"lib_dl_{key}", width="stretch")
         # nama fail asal dikekalkan untuk ekstrak: modul lain membaca petunjuk dari nama fail, sama seperti upload biasa
         return LibraryFile(data, rev.get("original_name") or rev["file_name"], f"{name} {rev_txt}") if use else None
     except LibraryError as e:
-        st.warning(f"Datasheet Library: {e} You can still upload the datasheet below.", icon="⚠️")
+        st.caption(f"⚠️ Datasheet Library: {_md(e)} You can still upload the datasheet below.")
         return None
 
 
@@ -441,10 +473,10 @@ DATASHEET TEXT:
         return {}
 
 
-def render_save_panel(uploaded_file, mpn, key, llm=None):
-    """Panel 'Save to library' selepas datasheet di-upload."""
+def _save_panel(uploaded_file, mpn, key, llm):
     repo, token = settings()
     if not (repo and token) or uploaded_file is None:
+        st.empty()
         return
     with st.expander("💾 Save this datasheet to the library"):
         if not norm_mpn(mpn):
