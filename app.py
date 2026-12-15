@@ -29,6 +29,7 @@ from rules_c import resolve_manufacturer_c, determine_cg_c, cg_label_c, clean_de
 from processability import apply_processability
 from tht_alternative import (determine_tht_asi, specs_from_extracted, apply_tht_override,
                              render_tht_alternatives)
+from datasheet_library import render_library_status, render_save_panel
 
 # --- 1. SETTING TAJUK WEB ---
 st.set_page_config(page_title="Datasheet Analyzer", page_icon="📄", layout="wide", initial_sidebar_state="auto")
@@ -493,6 +494,8 @@ def render_results(job, com, category, raw, dms_df):
     # Tambah keputusan ASI di hujung CSV
     for row in asi_csv_rows(asi_result):
         writer.writerow(row)
+    # Rekod datasheet / revision yang digunakan
+    writer.writerow(["Datasheet used", job.get("datasheet", "N/A"), "-", "N/A", "N/A"])
             
     st.divider()
     st.download_button(
@@ -528,6 +531,9 @@ with card("input"):
                 st.session_state.pop(f"cat_choice_{com}", None)
             st.rerun()
 
+    # --- DATASHEET LIBRARY: guna semula PDF family yang sama (None jika tiada / tidak dipilih) ---
+    library_file = render_library_status(target_mpn, st.session_state.reset_key)
+
     # --- UI DUAL UPLOAD (dua panel bersebelahan, bertindan di skrin kecil) ---
     with split("uploads"):
         col1, col2 = st.columns(2)
@@ -536,19 +542,22 @@ with card("input"):
         with col2:
             spec_file = st.file_uploader("2. Upload Spec Sheet PDF (Optional - Priority)", type=["pdf"], key=f"spec_{st.session_state.reset_key}")
 
+    render_save_panel(uploaded_file, target_mpn, st.session_state.reset_key, llm=call_model_text)
+    datasheet_file = uploaded_file if uploaded_file is not None else library_file   # upload sentiasa diutamakan
+
     c_btn, c_status = st.columns([1, 4], vertical_alignment="center")
     status_box = c_status.empty()
-    if uploaded_file is not None or spec_file is not None:
+    if datasheet_file is not None or spec_file is not None:
         with c_btn:
             run_extract = st.button("Extract Data", type="primary", width="stretch")
         if run_extract:
             progress_bar = status_box.progress(0, text="Starting extraction process...")
             try:
-                pdf_text = read_pdfs(uploaded_file, spec_file, progress_bar)
+                pdf_text = read_pdfs(datasheet_file, spec_file, progress_bar)
                 mpn_instruction = f"Focus ONLY on the specifications for this specific MPN: {target_mpn}." if target_mpn else "Extract the general specifications from the datasheet."
             
                 # --- COMMODITY (R*/L*) dahulu, kemudian CATEGORY dalam commodity itu (pengguna boleh tukar kemudian) ---
-                file_names = [f.name for f in (uploaded_file, spec_file) if f is not None]
+                file_names = [f.name for f in (datasheet_file, spec_file) if f is not None]
                 auto_com, _ = detect_commodity(pdf_text, file_names)
                 com = COMMODITY_OPTIONS[st.session_state.commodity_choice] or auto_com
                 category, cat_confident = COMMODITIES[com]["detect"](pdf_text, file_names)
@@ -576,6 +585,7 @@ with card("input"):
                 # Simpan kerja supaya menukar Commodity / Category tidak perlu muat naik semula
                 st.session_state["job"] = {"pdf_text": pdf_text, "file_names": file_names, "mpn": target_mpn,
                                            "mpn_instruction": mpn_instruction, "auto_commodity": auto_com,
+                                           "datasheet": getattr(datasheet_file, "label", None) or (datasheet_file.name if datasheet_file else "Spec sheet only"),
                                            "auto_cat": {com: category}, "raw": {f"{com}|{category}": raw}}
                 st.session_state[f"cat_choice_{com}"] = category   # lalai = keputusan AI
                 progress_bar.progress(100, text="Done!")
