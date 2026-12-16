@@ -396,10 +396,11 @@ def _short(manufacturer):
 
 # Warna ikut tema (inherit), tiada warna tetap: jelas dalam mod gelap dan terang
 _STATUS_CSS = """<style>
-.st-key-ds_lib_text, .st-key-ds_lib_action {min-height: 40px; justify-content: center;}
+.st-key-ds_lib_text, .st-key-ds_lib_action {min-height: 2.5rem; justify-content: center;}
+@media (max-width: 640px) {[data-testid="stColumn"]:has(.st-key-ds_lib_action):not(:has(.st-key-ds_lib_action :is(button, a))) {display: none;}}
 [data-testid="stLayoutWrapper"]:has(> .st-key-ds_lib_save):not(:has([data-testid="stExpander"])) {display: none;}
 .st-key-ds_lib_text [data-testid="stMarkdownContainer"] {margin-bottom: 0;}
-.st-key-ds_lib_text [data-testid="stMarkdownContainer"] p {font-size: .875rem; line-height: 20px; margin: 0; color: inherit; opacity: 1;}
+.st-key-ds_lib_text [data-testid="stMarkdownContainer"] p {font-size: .875rem; line-height: 1.25rem; margin: 0; color: inherit; opacity: 1;}
 </style>"""
 
 
