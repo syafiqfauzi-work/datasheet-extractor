@@ -16,7 +16,7 @@ from asi_rules import render_asi, asi_csv_rows
 from asi_alternatives import render_alternatives
 from dms_lookup import dms_sidebar, render_duplicate_check
 from ui_style import (apply_style, render_summary, callout, md_safe,
-                      brand, page_title, theme_toggle, card, split, segmented)
+                      header, theme_toggle, card, split, segmented)
 from extract_rules import detect_manufacturer, detect_commodity_group, quantity_from
 from rules_registry import determine_asi_for_cg
 from rules_rt import rt_designation
@@ -79,15 +79,14 @@ def effective_commodity():
     job_ = st.session_state.get("job")
     return manual or (job_["auto_commodity"] if job_ else None)
 
-# --- TOP BAR: kiri = jenama | kanan = tarikh kemaskini + butang mod gelap/terang ---
+# --- TOP BAR: kiri = logo, tajuk, penerangan | kanan = tarikh kemaskini + butang mod gelap/terang ---
 with st.container(key="ds_topbar", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
-    brand("Component Engineering")
+    header("Datasheet Analyzer", notice="Upload a datasheet (PDF) and the AI will extract the key specifications.")
     with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center",
                       gap="small", width="content"):
         st.markdown(f'<span class="update-pill">🕒 Last update: {get_last_update()} SGT</span>',
                     unsafe_allow_html=True, width="content")
         theme_toggle()
-page_title("Datasheet Analyzer", notice="Upload a datasheet (PDF) and the AI will extract the key specifications.")
 
 # --- PANGGILAN MODEL AI (dengan retry) ---
 def call_model(full_prompt, progress_bar):
@@ -513,19 +512,6 @@ if "reset_key" not in st.session_state:
 # --- SIDEBAR: DMS DATABASE ---
 dms_df = dms_sidebar()
 
-# --- UPLOAD MINIMAL: kotak satu baris setinggi input MPN; warna ikut tema ---
-UPLOAD_CSS = """<style>
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] {min-height: 40px; height: 40px; padding: 0 12px 0 4px; border-style: solid !important; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button {min-height: 30px; height: 30px; padding: 0 10px; border: 0; background: transparent;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span {font-size: 0;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop a PDF here"; font-size: .875rem;}
-.st-key-ds_uploads [data-testid="stFileChip"] {background: transparent; padding: 0 0 0 8px; align-items: center;}
-.st-key-ds_uploads [data-testid="stFileChip"] > div:first-child {display: none;}
-.st-key-ds_uploads [data-testid="stFileChip"] [data-testid="stFileChipName"] {width: auto;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span {width: auto;}
-.st-key-ds_uploads [data-testid="stFileChip"] > div {display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; max-width: none;}
-</style>"""
-
 # --- 3 & 4. COMMODITY, INPUT MPN, RESET & UPLOAD (satu kad) ---
 with card("input"):
     # COMMODITY: tab bergaris bawah (Auto-detect lalai; pilih R* / L* / C* untuk tukar)
@@ -549,7 +535,6 @@ with card("input"):
     library_file = render_library_status(target_mpn, st.session_state.reset_key, c_lib, c_opt)
 
     # --- UI DUAL UPLOAD (dua panel bersebelahan, bertindan di skrin kecil) ---
-    st.html(UPLOAD_CSS)
     with split("uploads"), st.container(key="ds_uploads"):
         col1, col2 = st.columns(2)
         with col1:
