@@ -78,24 +78,22 @@ h2, h3 {font-size: 1.0rem !important; font-weight: 600 !important; margin: 0.6re
 div[data-testid="stCaptionContainer"] {color: var(--ds-muted);}
 hr {margin: 0.8rem 0 !important; border-color: var(--ds-border) !important;}
 
-/* ---------- top bar: brand left, theme button + last update right ---------- */
-.ds-brand {display: flex; align-items: center; gap: .65rem; white-space: nowrap;}
+/* ---------- top bar: logo + title + notice left, last update + theme button right ---------- */
+.ds-head {display: flex; align-items: center; gap: .5rem;}
 .ds-logo {width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
     border: 1.5px solid var(--ds-accent); color: var(--ds-accent); font-weight: 700; font-size: .72rem;
-    transform: rotate(45deg); flex: none;}
+    transform: rotate(45deg); flex: none; margin: 6px;}
 .ds-logo span {transform: rotate(-45deg);}
-.ds-brand-name {font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; color: var(--ds-text);}
+.ds-head-text {display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .65rem; min-width: 0;}
+.ds-title {font-size: 1.35rem; line-height: 1.3; font-weight: 600; color: var(--ds-text); letter-spacing: -.01em; white-space: nowrap;}
+.ds-notice {color: var(--ds-muted); font-size: .82rem; line-height: 1.4;}
+div[class*="st-key-ds_topbar"] {flex-wrap: nowrap !important;}
+div[class*="st-key-ds_topbar"] [data-testid="stMarkdownContainer"]:has(.ds-head) {margin-bottom: 0 !important;}
 div[class*="st-key-ds_topbar"] {border-bottom: 1px solid var(--ds-border); padding-bottom: .75rem; margin-bottom: .5rem;}
 div[class*="st-key-ds_topbar"] [data-testid="stMarkdownContainer"] p {margin: 0 !important;}
 /* the theme button lives in a tiny iframe: no frame, no extra gap */
 div[class*="st-key-ds_topbar"] iframe {border: 0; display: block; color-scheme: normal;}
 div[class*="st-key-ds_topbar"] [data-testid="stElementContainer"]:has(iframe) {width: 38px !important; flex: none;}
-
-/* ---------- page title block ---------- */
-.ds-crumb {font-size: .8rem; color: var(--ds-muted); margin: .5rem 0 .1rem;}
-.ds-crumb b {color: var(--ds-accent); font-weight: 500;}
-.ds-title {font-size: 1.55rem; font-weight: 600; color: var(--ds-text); margin: 0 0 .15rem; letter-spacing: -.01em;}
-.ds-notice {color: var(--ds-muted); font-size: .92rem; line-height: 1.6; margin: 0 0 .9rem;}
 
 /* ---------- cards ---------- */
 div[class*="st-key-dscard"] {
@@ -166,6 +164,22 @@ div[class*="st-key-dsseg"] [data-testid="stButtonGroup"] button:is([aria-checked
 [data-testid="stFileUploaderDropzone"] > * {margin-top: 0 !important; margin-bottom: 0 !important; align-self: center;}
 [data-testid="stFileUploaderDropzone"]:hover, [data-testid="stFileUploaderDropzone"]:focus-within {border-color: var(--ds-accent);}
 
+/* main upload boxes: one line, same height as the MPN input (the DMS uploader in the sidebar keeps the box above) */
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] {height: 2.5rem; min-height: 2.5rem; padding: 0 12px 0 4px !important;
+    border: 1px solid var(--ds-border); border-radius: 8px; flex-direction: row; flex-wrap: nowrap; justify-content: flex-start;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"]:hover,
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"]:focus-within {border-color: var(--ds-accent);}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span {width: auto;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button {height: 30px; min-height: 30px; padding: 0 10px;
+    border: 0; background: transparent; color: var(--ds-text);}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button:hover {background: var(--ds-accent-soft); color: var(--ds-accent);}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span {font-size: 0;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop a PDF here"; font-size: .875rem;}
+.st-key-ds_uploads [data-testid="stFileChip"] {background: transparent; padding: 0 0 0 8px; align-items: center;}
+.st-key-ds_uploads [data-testid="stFileChip"] > div:first-child {display: none;}
+.st-key-ds_uploads [data-testid="stFileChip"] > div {display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; max-width: none;}
+.st-key-ds_uploads [data-testid="stFileChipName"] {width: auto;}
+
 /* ---------- alerts ---------- */
 div[data-testid="stAlert"] {border-radius: 8px; padding: 0.55rem 0.9rem; font-size: 0.9rem;}
 
@@ -222,7 +236,10 @@ div[data-testid="stMarkdownContainer"] p.callout-success {border-left-color: var
     div[class*="st-key-dscard"] {padding: .9rem 1rem 1rem;}
     .kv-grid {grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.8rem;}
     .kv-grid .kv:nth-child(3) {padding-left: 0; border-left: none;}
-    .update-pill {font-size: .7rem; padding: .2rem .55rem;}
+    .ds-head {gap: .6rem;}
+    .ds-title {font-size: 1.25rem;}
+    .ds-notice {font-size: .82rem;}
+    div[class*="st-key-ds_topbar"] [data-testid="stElementContainer"]:has(.update-pill) {display: none;}   /* no room next to the title */
 }
 </style>
 """.replace("__TOKENS__", _token_css())
@@ -266,25 +283,13 @@ def apply_style(dark=None):
 
 
 # ── header pieces ────────────────────────────────────────────────────────────
-def brand(name="Component Engineering", logo="DA"):
-    """Small logo + uppercase brand name for the top bar."""
+def header(title, notice="", logo="DA"):
+    """Top bar, left side: logo + app title + muted one-line description (wraps under the title on small screens)."""
     import streamlit as st
-    st.markdown(f'<div class="ds-brand"><div class="ds-logo"><span>{html.escape(logo)}</span></div>'
-                f'<span class="ds-brand-name">{html.escape(name)}</span></div>',
-                unsafe_allow_html=True, width="content")
-
-
-def page_title(title, crumbs=None, notice=None):
-    """Breadcrumb + page title + muted one-line description."""
-    import streamlit as st
-    out = ""
-    if crumbs:
-        parts = [html.escape(c) for c in crumbs]
-        out += '<div class="ds-crumb">⌂ / ' + " / ".join(parts[:-1] + [f"<b>{parts[-1]}</b>"]) + "</div>"
-    out += f'<div class="ds-title">{html.escape(title)}</div>'
-    if notice:
-        out += f'<div class="ds-notice">{_inline(notice)}</div>'
-    st.markdown(out, unsafe_allow_html=True)
+    sub = f'<span class="ds-notice">{_inline(notice)}</span>' if notice else ""
+    st.markdown(f'<div class="ds-head"><div class="ds-logo"><span>{html.escape(logo)}</span></div>'
+                f'<div class="ds-head-text"><span class="ds-title" role="heading" aria-level="1">{html.escape(title)}</span>{sub}</div></div>',
+                unsafe_allow_html=True, width="stretch")
 
 
 _TOGGLE_HTML = """
