@@ -377,85 +377,106 @@ def _md(text):
     return re.sub(r"([\\`*_\[\]$:~])", r"\\\1", str(text))
 
 
+def _dmy(text):
+    """Tarikh -> dd-mm-yyyy untuk paparan. Format yang kabur (cth. 05/06/23) atau tidak dikenali dibiarkan seperti asal."""
+    t = re.sub(r"[.,]", " ", str(text or "")).strip()
+    t = re.sub(r"([A-Za-z]{3})[a-z]*", r"\1", re.sub(r"[\s-]+", " ", t))
+    for f in ("%Y %m %d", "%b %d %Y", "%d %b %Y", "%d %b %y"):
+        try:
+            return datetime.strptime(t, f).strftime("%d-%m-%Y")
+        except ValueError:
+            pass
+    return str(text or "")
+
+
 def _short(manufacturer):
     """Nama ringkas untuk paparan: buang ', Inc.', 'Corporation', 'Co., Ltd.' dan sebagainya."""
     return re.sub(r"[,\s]+(Inc\.?|Corp(oration)?\.?|Ltd\.?|Co\.?,?\s*Ltd\.?|GmbH.*|AG)$", "", manufacturer) or manufacturer
 
 
-def _status_row():
-    return st.container(key="ds_lib_row", horizontal=True, vertical_alignment="center", gap="small")
+# Warna ikut tema (inherit), tiada warna tetap: jelas dalam mod gelap dan terang
+_STATUS_CSS = """<style>
+.st-key-ds_lib_text, .st-key-ds_lib_action {min-height: 40px; justify-content: center;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-ds_lib_save):not(:has([data-testid="stExpander"])) {display: none;}
+.st-key-ds_lib_text [data-testid="stMarkdownContainer"] {margin-bottom: 0;}
+.st-key-ds_lib_text [data-testid="stMarkdownContainer"] p {font-size: .875rem; line-height: 20px; margin: 0; color: inherit; opacity: 1;}
+</style>"""
 
 
 # SLOT TETAP: kedua-dua panel sentiasa mengisi tepat satu tempat dalam susun atur, walaupun tiada apa untuk dipaparkan.
 # Jika bilangan elemen berubah antara run, Streamlit meninggalkan elemen lama (malap) di skrin sehingga run tamat,
 # cth. butang lama kelihatan semasa Extract sedang berjalan.
-def render_library_status(mpn, key):
-    """PDF library untuk MPN ini (LibraryFile) atau None; status dipaparkan dalam satu baris."""
-    # Tinggi baris ditetapkan: butang Extract tidak teranjak bila status muncul, jadi klik pertama tidak hilang
+def render_library_status(mpn, key, text_col, action_col):
+    """PDF library untuk MPN ini (LibraryFile) atau None. Status dan menu masuk dalam kolum sebaris dengan MPN.
+    Kedua-dua slot sentiasa wujud dan tingginya tetap, jadi butang Extract tidak teranjak bila status berubah."""
     if all(settings()):
-        st.html("<style>.st-key-ds_lib_slot{min-height:40px;justify-content:center}</style>")
-    with st.container(key="ds_lib_slot"):
-        return _library_status(mpn, key)
+        st.html(_STATUS_CSS)
+    left, right = text_col.container(key="ds_lib_text"), action_col.container(key="ds_lib_action")
+    return _library_status(mpn, key, left, right)
 
 
 def render_save_panel(uploaded_file, mpn, key, llm=None):
     """Panel 'Save to library' selepas datasheet di-upload."""
-    with st.container():
+    with st.container(key="ds_lib_save"):
         _save_panel(uploaded_file, mpn, key, llm)
 
 
-def _library_status(mpn, key):
+def _library_status(mpn, key, left, right):
     """Papar status library (satu baris) untuk MPN. Pulangkan LibraryFile jika PDF tersimpan akan digunakan, jika tidak None."""
     if st.session_state.get("ds_lib_flash"):
         st.toast(st.session_state.pop("ds_lib_flash"), icon="✅")
     repo, token = settings()
     if not (repo and token):
-        st.empty()
+        left.empty()
+        right.empty()
         return None
     if not norm_mpn(mpn):
-        st.caption("⚪ Enter an MPN to check the datasheet library")
+        right.empty()
+        left.markdown("⚪ Enter an MPN to check the datasheet library")
         return None
     try:
         index = load_index(repo, token)
         fid = find_family(mpn, index)
         if not fid:
-            st.caption("🔴 Not in library · upload the datasheet and save it once")
+            right.empty()
+            left.markdown("🔴 **Not in library**  \nUpload the datasheet and save it once")
             return None
         fam = all_families(index)[fid]
         name = f"{_short(fam['manufacturer'])} {fam['family']}"
         link, link_text = _check_link(fam)
         if not fam["revisions"]:
-            st.caption(f"🔴 **{_md(name)}** · not in library yet · upload and save it once · [{link_text}]({link})")
+            left.markdown(f"🔴 **{_md(name)}**   \nNot in library yet, upload and save it once")
+            right.link_button("Find PDF", link, width="stretch", help=link_text)
             return None
 
         rev = fam["revisions"][-1]
-        rev_txt = rev["revision"] + (f" ({rev['date']})" if rev.get("date") and rev["date"] != rev["revision"] else "")
+        rev_txt = rev["revision"] + (f" ({_dmy(rev['date'])})" if rev.get("date") and rev["date"] != rev["revision"] else "")
         data = fetch_pdf(repo, rev["path"], rev["sha256"], token)
         use_key = f"lib_use_{key}_{fid}"
         st.session_state.setdefault(use_key, True)
         if not st.session_state[use_key]:
             icon, note = "⚪", "not used"
         elif is_stale(fam):
-            icon, note = "🟡", f"last checked {fam['last_checked'] or 'never'}, check for a newer revision"
+            icon, note = "🟡", "check for a newer revision"
         else:
-            icon, note = "🟢", f"checked {fam['last_checked']}"
-        with _status_row():
-            st.caption(f"{icon} **{_md(name)}** · {_md(rev_txt)} · {_md(note)}", width="content")
-            with st.popover("Options", type="tertiary", width="content"):
-                use = st.checkbox("Use library datasheet", key=use_key,
-                                  help="A datasheet uploaded below always takes priority.")
-                st.link_button(link_text, link, width="stretch")
-                if st.button("Still latest", key=f"lib_ok_{key}", width="stretch",
-                             help="Press after confirming that the manufacturer page shows the same revision."):
-                    mark_checked(repo, token, fid)
-                    _flash(f"{name}: marked as checked today.")
-                    st.rerun()
-                st.download_button("Download PDF", data, file_name=rev["file_name"], mime="application/pdf",
-                                   key=f"lib_dl_{key}", width="stretch")
+            icon, note = "🟢", f"checked {_dmy(fam['last_checked'])}"
+        left.markdown(f"{icon} **{_md(name)}**  \n{_md(rev_txt)} · {_md(note)}")
+        with right.popover("Options", width="stretch"):
+            use = st.checkbox("Use library datasheet", key=use_key,
+                              help="A datasheet uploaded below always takes priority.")
+            st.link_button(link_text, link, width="stretch")
+            if st.button("Still latest", key=f"lib_ok_{key}", width="stretch",
+                         help="Press after confirming that the manufacturer page shows the same revision."):
+                mark_checked(repo, token, fid)
+                _flash(f"{name}: marked as checked today.")
+                st.rerun()
+            st.download_button("Download PDF", data, file_name=rev["file_name"], mime="application/pdf",
+                               key=f"lib_dl_{key}", width="stretch")
         # nama fail asal dikekalkan untuk ekstrak: modul lain membaca petunjuk dari nama fail, sama seperti upload biasa
         return LibraryFile(data, rev.get("original_name") or rev["file_name"], f"{name} {rev_txt}") if use else None
     except LibraryError as e:
-        st.caption(f"⚠️ Datasheet Library: {_md(e)} You can still upload the datasheet below.")
+        right.empty()
+        left.markdown(f"⚠️ {_md(e)} You can still upload the datasheet below.")
         return None
 
 
