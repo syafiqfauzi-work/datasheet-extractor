@@ -7,6 +7,7 @@ Streamlit Secrets:
 Susunan repo:
     index.json                              senarai family, pattern MPN, revision, last checked
     datasheets/<family id>/<nama fail>.pdf  semua revision disimpan (tiada yang dipadam)
+    dms/info.json, dms/<tarikh>_<hash>.xlsx DMS export terkini (digunakan oleh dms_lookup.py)
 
 Yang dikongsi hanya PDF. Nilai (resistance, power, TCR ...) tetap diekstrak untuk setiap MPN.
 """
@@ -207,7 +208,7 @@ def _call(method, path, token, body=None, raw=False):
                  "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json",
                  "Accept": "application/vnd.github.raw+json" if raw else "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=120) as resp:
             data = resp.read()
             return resp.status, data if raw else json.loads(data or b"{}")
     except urllib.error.HTTPError as e:
@@ -351,6 +352,69 @@ def is_stale(fam):
         return (date.fromisoformat(today()) - date.fromisoformat(fam["last_checked"])).days > STALE_DAYS
     except Exception:
         return True
+
+
+# === DMS EXPORT (satu fail untuk seluruh app) =====================================================
+def _read_json(repo, token, path):
+    """(data, sha); (None, None) jika fail belum ada."""
+    status, meta = _call("GET", _file_url(repo, path), token)
+    if status == 404:
+        return None, None
+    try:
+        return json.loads(base64.b64decode(meta["content"])), meta["sha"]
+    except Exception:
+        raise LibraryError(f"{path} in the library repo cannot be read.") from None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _dms_info(repo, _token):
+    _check_repo(repo, _token)
+    return _read_json(repo, _token, "dms/info.json")[0]
+
+
+def dms_info():
+    """Maklumat DMS export yang tersimpan: file_name, saved, rows, path, sha256. None jika tiada / library belum diset."""
+    repo, token = settings()
+    return _dms_info(repo, token) if repo and token else None
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _fetch_dms(repo, path, sha256, _token):
+    status, data = _call("GET", _file_url(repo, path), _token, raw=True)
+    if status != 200 or hashlib.sha256(data).hexdigest() != sha256:
+        raise LibraryError("The stored DMS export is missing or damaged. Upload it again.")
+    return data
+
+
+def fetch_dms(info):
+    repo, token = settings()
+    return _fetch_dms(repo, info["path"], info["sha256"], token)
+
+
+def save_dms(data, file_name, rows):
+    """Simpan fail dahulu, kemudian info.json (info tidak akan menunjuk ke fail yang tiada)."""
+    repo, token = settings()
+    if len(data) > MAX_PDF_MB * 1024 * 1024:
+        raise LibraryError(f"The file is larger than {MAX_PDF_MB} MB.")
+    _check_repo(repo, token)
+    digest = hashlib.sha256(data).hexdigest()
+    path = f"dms/{today()}_{digest[:8]}.xlsx"
+    status, _res = _call("PUT", _file_url(repo, path), token,
+                         {"message": f"DMS export {today()}", "content": base64.b64encode(data).decode()})
+    if status not in (200, 201):      # fail yang sama mungkin sudah ada dari percubaan lepas: sahkan
+        there, old = _call("GET", _file_url(repo, path), token, raw=True)
+        if there != 200 or hashlib.sha256(old).hexdigest() != digest:
+            raise LibraryError("The DMS export could not be saved. Try again.")
+    info = {"file_name": file_name, "saved": today(), "rows": int(rows), "path": path, "sha256": digest}
+    for _ in range(4):
+        _old, sha = _read_json(repo, token, "dms/info.json")
+        body = {"message": f"DMS info {today()}", "content": base64.b64encode(json.dumps(info, indent=2).encode()).decode()}
+        if sha:
+            body["sha"] = sha
+        if _call("PUT", _file_url(repo, "dms/info.json"), token, body)[0] in (200, 201):
+            _dms_info.clear()
+            return
+    raise LibraryError("The library is being updated by someone else. Try again.")
 
 
 # === UI ===========================================================================================
