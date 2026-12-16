@@ -513,6 +513,19 @@ if "reset_key" not in st.session_state:
 # --- SIDEBAR: DMS DATABASE ---
 dms_df = dms_sidebar()
 
+# --- UPLOAD MINIMAL: kotak satu baris setinggi input MPN; warna ikut tema ---
+UPLOAD_CSS = """<style>
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] {min-height: 40px; height: 40px; padding: 0 12px 0 4px; border-style: solid !important; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button {min-height: 30px; height: 30px; padding: 0 10px; border: 0; background: transparent;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span {font-size: 0;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop a PDF here"; font-size: .875rem;}
+.st-key-ds_uploads [data-testid="stFileChip"] {background: transparent; padding: 0 0 0 8px; align-items: center;}
+.st-key-ds_uploads [data-testid="stFileChip"] > div:first-child {display: none;}
+.st-key-ds_uploads [data-testid="stFileChip"] [data-testid="stFileChipName"] {width: auto;}
+.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span {width: auto;}
+.st-key-ds_uploads [data-testid="stFileChip"] > div {display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; max-width: none;}
+</style>"""
+
 # --- 3 & 4. COMMODITY, INPUT MPN, RESET & UPLOAD (satu kad) ---
 with card("input"):
     # COMMODITY: tab bergaris bawah (Auto-detect lalai; pilih R* / L* / C* untuk tukar)
@@ -520,7 +533,8 @@ with card("input"):
         st.segmented_control("Commodity", list(COMMODITY_OPTIONS), key="commodity_choice", required=True,
                              label_visibility="collapsed",
                              help="Auto-detect reads the datasheet. Pick R*, L* or C* to override it.")
-    c_mpn, c_reset = st.columns([5, 1], vertical_alignment="bottom")
+    # satu baris: MPN | status library | Options | Reset
+    c_mpn, c_lib, c_opt, c_reset = st.columns([3, 4, 1.3, 1.3], vertical_alignment="bottom")
     with c_mpn:
         target_mpn = st.text_input("MPN (optional, recommended for catalogs)", key=f"mpn_{st.session_state.reset_key}")
     with c_reset:
@@ -532,15 +546,16 @@ with card("input"):
             st.rerun()
 
     # --- DATASHEET LIBRARY: guna semula PDF family yang sama (None jika tiada / tidak dipilih) ---
-    library_file = render_library_status(target_mpn, st.session_state.reset_key)
+    library_file = render_library_status(target_mpn, st.session_state.reset_key, c_lib, c_opt)
 
     # --- UI DUAL UPLOAD (dua panel bersebelahan, bertindan di skrin kecil) ---
-    with split("uploads"):
+    st.html(UPLOAD_CSS)
+    with split("uploads"), st.container(key="ds_uploads"):
         col1, col2 = st.columns(2)
         with col1:
-            uploaded_file = st.file_uploader("1. Upload Datasheet PDF (General)", type=["pdf"], key=f"pdf_{st.session_state.reset_key}")
+            uploaded_file = st.file_uploader("1. Datasheet PDF", type=["pdf"], key=f"pdf_{st.session_state.reset_key}")
         with col2:
-            spec_file = st.file_uploader("2. Upload Spec Sheet PDF (Optional - Priority)", type=["pdf"], key=f"spec_{st.session_state.reset_key}")
+            spec_file = st.file_uploader("2. Spec Sheet PDF (optional, takes priority)", type=["pdf"], key=f"spec_{st.session_state.reset_key}")
 
     render_save_panel(uploaded_file, target_mpn, st.session_state.reset_key, llm=call_model_text)
     datasheet_file = uploaded_file if uploaded_file is not None else library_file   # upload sentiasa diutamakan
