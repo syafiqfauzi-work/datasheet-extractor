@@ -164,21 +164,24 @@ div[class*="st-key-dsseg"] [data-testid="stButtonGroup"] button:is([aria-checked
 [data-testid="stFileUploaderDropzone"] > * {margin-top: 0 !important; margin-bottom: 0 !important; align-self: center;}
 [data-testid="stFileUploaderDropzone"]:hover, [data-testid="stFileUploaderDropzone"]:focus-within {border-color: var(--ds-accent);}
 
-/* main upload boxes: one line, same height as the MPN input (the DMS uploader in the sidebar keeps the box above) */
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] {height: 2.5rem; min-height: 2.5rem; padding: 0 12px 0 4px !important;
+/* PDF and DMS upload boxes: one line, same height as the MPN input */
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"] {height: 2.5rem; min-height: 2.5rem; padding: 0 12px 0 4px !important;
     border: 1px solid var(--ds-border); border-radius: 8px; flex-direction: row; flex-wrap: nowrap; justify-content: flex-start;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"]:hover,
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"]:focus-within {border-color: var(--ds-accent);}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span {width: auto;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button {height: 30px; min-height: 30px; padding: 0 10px;
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"]:hover,
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"]:focus-within {border-color: var(--ds-accent);}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"] > span {width: auto;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"] > span button {height: 30px; min-height: 30px; padding: 0 10px;
     border: 0; background: transparent; color: var(--ds-text);}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzone"] > span button:hover {background: var(--ds-accent-soft); color: var(--ds-accent);}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span {font-size: 0;}
-.st-key-ds_uploads [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop a PDF here"; font-size: .875rem;}
-.st-key-ds_uploads [data-testid="stFileChip"] {background: transparent; padding: 0 0 0 8px; align-items: center;}
-.st-key-ds_uploads [data-testid="stFileChip"] > div:first-child {display: none;}
-.st-key-ds_uploads [data-testid="stFileChip"] > div {display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; max-width: none;}
-.st-key-ds_uploads [data-testid="stFileChipName"] {width: auto;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzone"] > span button:hover {background: var(--ds-accent-soft); color: var(--ds-accent);}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzoneInstructions"] span {font-size: 0;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop a PDF here"; font-size: .875rem;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileChip"] {background: transparent; padding: 0 0 0 8px; align-items: center;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileChip"] > div:first-child {display: none;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileChip"] > div {display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; max-width: none;}
+:is(.st-key-ds_uploads, .st-key-ds_dms_up) [data-testid="stFileChipName"] {width: auto;}
+.st-key-ds_dms_up [data-testid="stFileChips"] {flex-wrap: nowrap;}
+.st-key-ds_dms_up [data-testid="stFileChips"] > button {display: none;}   /* narrow sidebar: remove with x, then upload again */
+.st-key-ds_dms_up [data-testid="stFileUploaderDropzoneInstructions"] span::after {content: "or drop file";}
 
 /* ---------- alerts ---------- */
 div[data-testid="stAlert"] {border-radius: 8px; padding: 0.55rem 0.9rem; font-size: 0.9rem;}
