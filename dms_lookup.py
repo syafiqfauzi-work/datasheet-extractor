@@ -1,7 +1,7 @@
 """
 DMS database lookup for the RG Datasheet Analyzer.
 
-  * dms_sidebar()            sidebar uploader that loads the DMS export once
+  * dms_sidebar()            sidebar panel: DMS export from the private library repo, or uploaded now
   * render_duplicate_check() "DMS Check" tab: is this part already in DMS?
   * find_better()            existing DMS parts rated ASI T/O that could replace a U/V part
   * mpn_status()             one-line DMS status for any MPN
@@ -100,34 +100,89 @@ def _parse(data: bytes) -> pd.DataFrame:
 
 try:
     import streamlit as _st
-    _parse_cached = _st.cache_data(show_spinner="Loading DMS database...")(_parse)
+    _parse_cached = _st.cache_data(show_spinner=False, max_entries=3)(_parse)
 except Exception:  # streamlit missing or too old: run uncached
     _parse_cached = _parse
 
 
+DMS_STALE_DAYS = 30   # DMS changes often: suggest a fresh export after this
+
+
+def _uploader(st, label):
+    """One-line uploader. Returns (data, name) or (None, None)."""
+    n = st.session_state.setdefault("dms_upload_n", 0)   # a new key empties the uploader after saving
+    with st.container(key="ds_dms_up"):
+        up = st.file_uploader(label, type=["xlsx"], key=f"dms_upload_{n}")
+    return (up.getvalue(), up.name) if up is not None else (None, None)
+
+
 def dms_sidebar():
-    """Sidebar uploader. Returns the DMS dataframe, or None when nothing is loaded."""
+    """Sidebar panel. Returns the DMS dataframe, or None when nothing is loaded.
+
+    The export is kept in the private datasheet library repo, so it is uploaded once and not in every session.
+    A file uploaded now takes priority over the stored one. The stored file is only downloaded and parsed
+    once there is a result to show (session_state["job"]), so it does not slow down opening the app."""
+    import datetime as dt
     import streamlit as st
+    import datasheet_library as lib
     with st.sidebar:
-        st.divider()
         st.header("🗄️ DMS Database")
-        up = st.file_uploader("Upload DMS export (xlsx)", type=["xlsx"], key="dms_upload")
-        data, src = None, None
-        if up is not None:
-            data, src = up.getvalue(), up.name
-        elif os.path.exists(LOCAL_PATH):
-            with open(LOCAL_PATH, "rb") as fh:
-                data, src = fh.read(), LOCAL_PATH
-        if data is None:
-            st.caption("Upload the DMS export to enable the duplicate check and existing-part alternatives.")
-            return None
+        info = None
+        library_ready = all(lib.settings())
         try:
-            df = _parse_cached(data)
-        except Exception as e:
-            st.error(f"Could not read the DMS file: {e}")
+            info = lib.dms_info()
+        except lib.LibraryError as e:
+            st.caption(f"⚠️ {e}")
+            library_ready = False
+
+        if info:
+            age = (dt.date.fromisoformat(lib.today()) - dt.date.fromisoformat(info["saved"])).days
+            saved = dt.date.fromisoformat(info["saved"]).strftime("%d-%m-%Y")
+            note = "  \nExport may be outdated, update it" if age > DMS_STALE_DAYS else ""
+            st.markdown(f"{'🟡' if note else '🟢'} **{info['rows']:,} parts**  \nSaved {saved}{note}")
+            with st.expander("Update DMS export"):
+                data, src = _uploader(st, "New DMS export (xlsx)")
+        else:
+            data, src = _uploader(st, "DMS export (xlsx)")
+
+        if data is not None:
+            try:
+                df = _parse_cached(data)
+            except Exception as e:
+                st.error(f"Could not read the DMS file: {e}")
+                return None
+            st.caption(f"✅ {len(df):,} parts loaded for this session ({src})")
+            if library_ready and st.button("Save to library", key="dms_save", type="primary", width="stretch",
+                                           help="Stores the export in the private datasheet library repo, so it loads by itself next time."):
+                try:
+                    with st.spinner("Saving to GitHub..."):
+                        lib.save_dms(data, src, len(df))
+                except lib.LibraryError as e:
+                    st.error(f"Not saved: {e}")
+                    return df
+                st.session_state["dms_upload_n"] += 1
+                st.session_state["ds_lib_flash"] = f"DMS export saved: {len(df):,} parts."
+                st.rerun()
+            return df
+
+        if info:
+            if not st.session_state.get("job"):
+                return None
+            try:
+                with st.spinner("Loading DMS database..."):
+                    return _parse_cached(lib.fetch_dms(info))
+            except lib.LibraryError as e:
+                st.error(str(e))
+            except Exception as e:
+                st.error(f"Could not read the stored DMS file: {e}")
             return None
-        st.caption(f"✅ {len(df):,} material numbers loaded ({src})")
-        return df
+        if os.path.exists(LOCAL_PATH):
+            with open(LOCAL_PATH, "rb") as fh:
+                return _parse_cached(fh.read())
+        st.caption("Upload once and save it to enable the duplicate check and existing-part alternatives."
+                   if library_ready else
+                   "Upload the DMS export to enable the duplicate check and existing-part alternatives.")
+        return None
 
 
 # ---------------------------------------------------------------- lookups
